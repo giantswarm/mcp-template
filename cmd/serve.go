@@ -10,13 +10,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/giantswarm/mcp-toolkit/brand"
+	brandmcpgo "github.com/giantswarm/mcp-toolkit/brand/mcpgo"
 	"github.com/giantswarm/mcp-toolkit/health"
 	"github.com/giantswarm/mcp-toolkit/httpx"
-	"github.com/giantswarm/mcp-toolkit/logging"
-	"github.com/giantswarm/mcp-toolkit/middleware/responsecap"
-	"github.com/giantswarm/mcp-toolkit/middleware/timeout"
-	"github.com/giantswarm/mcp-toolkit/tracing"
+	"github.com/giantswarm/mcp-toolkit/telemetry/logging"
+	"github.com/giantswarm/mcp-toolkit/telemetry/tracing"
+	"github.com/giantswarm/mcp-toolkit/toolpolicy"
+	policymcpgo "github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo"
 	mcpsrv "github.com/mark3labs/mcp-go/server"
 	"github.com/spf13/cobra"
 
@@ -96,9 +96,12 @@ func runServe(_ *cobra.Command, _ []string) error {
 		serviceName, rootCmd.Version,
 		mcpsrv.WithToolCapabilities(false),
 		mcpsrv.WithRecovery(),
-		mcpsrv.WithToolHandlerMiddleware(timeout.New(30*time.Second)),
-		mcpsrv.WithToolHandlerMiddleware(responsecap.New(responsecap.Options{})),
-		brand.WithGiantSwarmIcon(),
+		policymcpgo.New(toolpolicy.Options{
+			Timeout:        30 * time.Second,
+			MaxResultBytes: 128 << 10,
+			Logger:         logger,
+		}),
+		brandmcpgo.WithGiantSwarmIcon(),
 	)
 	tools.Register(mcp, tools.Deps{Client: exClient, Log: logger})
 

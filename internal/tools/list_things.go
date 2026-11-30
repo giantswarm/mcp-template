@@ -4,14 +4,14 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/giantswarm/mcp-toolkit/tooldesc"
+	tooldescmcpgo "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpsrv "github.com/mark3labs/mcp-go/server"
 )
 
 func registerListThings(s *mcpsrv.MCPServer, deps Deps) {
 	tool := mcp.NewTool("things_list",
-		tooldesc.Describe("List every thing the server knows about.", ""),
+		tooldescmcpgo.Describe("List every thing the server knows about.", ""),
 		readOnly(),
 		mcp.WithOpenWorldHintAnnotation(false),
 	)

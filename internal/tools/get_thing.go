@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/giantswarm/mcp-toolkit/tooldesc"
+	tooldescmcpgo "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpsrv "github.com/mark3labs/mcp-go/server"
 
@@ -14,7 +14,7 @@ import (
 
 func registerGetThing(s *mcpsrv.MCPServer, deps Deps) {
 	tool := mcp.NewTool("things_get",
-		tooldesc.Describe("Fetch one thing by id.", ""),
+		tooldescmcpgo.Describe("Fetch one thing by id.", ""),
 		readOnly(),
 		mcp.WithOpenWorldHintAnnotation(false),
 		mcp.WithString("id", mcp.Required(), mcp.Description("Thing id, e.g. thing-3.")),

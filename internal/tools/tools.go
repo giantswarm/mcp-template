@@ -1,6 +1,6 @@
 // Package tools wires the MCP tools this server exposes. Add a new tool by
 // dropping a `<verb>_<noun>.go` file with one register* function and
-// adding it to Register. Describe it with tooldesc.Describe, following the
+// adding it to Register. Describe it with tooldesc/mcpgo.Describe, following the
 // tool-description conventions of mcp-toolkit
 // (https://github.com/giantswarm/mcp-toolkit/blob/main/docs/conventions.md#tool-descriptions),
 // then run `make tools-doc`.

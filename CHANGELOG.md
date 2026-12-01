@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The chart runs as the image's own user, distroless `nonroot` (UID and GID 65532), instead of 65534.
+- Bump `github.com/giantswarm/mcp-oauth` to `v1.25.0` and `github.com/giantswarm/mcp-toolkit/telemetry` to `v0.1.1`: a resource detector that fails at startup is reported through `otel.Handle` instead of failing telemetry setup.
 - The OAuth resource server is built by mcp-oauth's `oauthconfig.SettingsFromEnv` and `oauthconfig.Setup`, so `OAUTH_TRUSTED_ISSUERS`, `OAUTH_RESOURCE`, `OAUTH_AUTHORIZATION_SERVERS` and the other `OAUTH_*` variables apply as mcp-oauth documents them.
 - The streamable-HTTP endpoint is stateless: `initialize` hands out no `Mcp-Session-Id`, so any replica answers any request.
 - Metrics come from mcp-toolkit's `telemetry/metrics`: with `OTEL_METRICS_EXPORTER=prometheus` (set by the chart) the exporter serves `/metrics` on `OTEL_EXPORTER_PROMETHEUS_PORT` (`observability.metrics.port`, 9464), now including `mcp_server_operation_duration_seconds` per tool. `/healthz` and `/readyz` moved to the MCP port, and `--metrics-addr` / `METRICS_ADDR` are removed.

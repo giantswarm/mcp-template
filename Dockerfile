@@ -7,6 +7,6 @@ ARG TARGETOS
 ARG TARGETARCH
 COPY mcp-template-${TARGETOS}-${TARGETARCH} /usr/local/bin/mcp-template
 USER nonroot:nonroot
-EXPOSE 8080 9091
+EXPOSE 8080 9464
 ENTRYPOINT ["/usr/local/bin/mcp-template"]
 CMD ["serve"]

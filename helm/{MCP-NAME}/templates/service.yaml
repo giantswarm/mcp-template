@@ -9,7 +9,9 @@ spec:
     - port: {{ .Values.service.port }}
       targetPort: mcp
       name: mcp
-    - port: {{ .Values.service.metricsPort }}
+    {{- if .Values.observability.metrics.enabled }}
+    - port: {{ .Values.observability.metrics.port }}
       targetPort: metrics
       name: metrics
+    {{- end }}
   selector: {{- include "mcp-template.selectorLabels" . | nindent 4 }}

@@ -2,7 +2,6 @@ package tools
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 
 	tooldescmcpgo "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
@@ -18,6 +17,7 @@ func registerGetThing(s *mcpsrv.MCPServer, deps Deps) {
 		readOnly(),
 		mcp.WithOpenWorldHintAnnotation(false),
 		mcp.WithString("id", mcp.Required(), mcp.Description("Thing id, e.g. thing-3.")),
+		mcp.WithOutputSchema[example.Thing](),
 	)
 	s.AddTool(tool, getThingHandler(deps))
 }
@@ -35,10 +35,6 @@ func getThingHandler(deps Deps) mcpsrv.ToolHandlerFunc {
 		if err != nil {
 			return mcp.NewToolResultError("get thing: " + err.Error()), nil
 		}
-		body, err := json.Marshal(t)
-		if err != nil {
-			return mcp.NewToolResultError("marshal thing: " + err.Error()), nil
-		}
-		return mcp.NewToolResultText(string(body)), nil
+		return structuredResult(t), nil
 	}
 }

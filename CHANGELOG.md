@@ -9,7 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Bump `github.com/giantswarm/mcp-toolkit` to `v0.15.0` and add `github.com/giantswarm/mcp-toolkit/telemetry` `v0.1.0`. Tool calls go through `toolpolicy/mcpgo` with a 30 s deadline and a 128 KiB result limit, and now write an audit record per call to the server log. Logging and tracing come from the `telemetry` module.
+- The OAuth resource server is built by mcp-oauth's `oauthconfig.SettingsFromEnv` and `oauthconfig.Setup`, so `OAUTH_TRUSTED_ISSUERS`, `OAUTH_RESOURCE`, `OAUTH_AUTHORIZATION_SERVERS` and the other `OAUTH_*` variables apply as mcp-oauth documents them.
+- The streamable-HTTP endpoint is stateless: `initialize` hands out no `Mcp-Session-Id`, so any replica answers any request.
+- Metrics come from mcp-toolkit's `telemetry/metrics`: with `OTEL_METRICS_EXPORTER=prometheus` (set by the chart) the exporter serves `/metrics` on `OTEL_EXPORTER_PROMETHEUS_PORT` (`service.metricsPort`, 9091), now including `mcp_server_operation_duration_seconds` per tool. `/healthz` and `/readyz` moved to the MCP port, and `--metrics-addr` / `METRICS_ADDR` are removed.
+- The example tools declare an output schema and return `structuredContent`; `things_list` answers `{"things": [...]}`, and `Thing` serializes as `id` and `name`. The server validates tool output against the schemas.
+- Bump `github.com/giantswarm/mcp-toolkit` to `v0.16.0` and add `github.com/giantswarm/mcp-toolkit/telemetry` `v0.1.0`. Tool calls go through `toolpolicy/mcpgo` with a 30 s deadline and a 128 KiB result limit, and now write an audit record per call to the server log. Logging and tracing come from the `telemetry` module.
 - Bump `github.com/giantswarm/mcp-oauth` to `v1.16.0`.
 - CIMD client registration is enabled by default. `OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS=false` disables it; malformed values fail startup. DCR registration remains available under its existing access controls.
 
@@ -20,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The MCP endpoints refuse cross-origin browser requests (`httpx.ProtectOrigin`), the specification's DNS rebinding protection.
+- The `MCP conformance` workflow runs mcp-toolkit's `conformance/run.sh` against the server, at the toolkit version in `go.mod`, with the expected failures in `.github/conformance/baseline.yml`.
+- `TestToolConventions` holds the tools to the MCP tool name rules and the mcp-toolkit tool conventions.
 - `networkPolicy.allowPublicHTTPS` permits public HTTPS egress with OAuth enabled and can be disabled for proxy-only or explicit allowlist deployments.
 
 - The server advertises the Giant Swarm logo as its MCP icon (`serverInfo.icons`), so muster and the developer portal show it.

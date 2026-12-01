@@ -41,6 +41,14 @@ func TestToolDescriptionBudgets(t *testing.T) {
 	}
 }
 
+// TestToolConventions holds the registered tools to the MCP specification's
+// tool name rules and the mcp-toolkit tool conventions.
+func TestToolConventions(t *testing.T) {
+	if err := tooldescmcpgo.CheckServerConventions(docsServer(), tooldesc.Conventions{}); err != nil {
+		t.Error(err)
+	}
+}
+
 // TestReadOnlyToolsAreNotDestructive: a read-only tool says so in full, or
 // mcp-go's defaults report it destructive and not idempotent.
 func TestReadOnlyToolsAreNotDestructive(t *testing.T) {

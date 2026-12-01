@@ -8,8 +8,8 @@ import (
 // Thing is the placeholder domain object — rename it to whatever your
 // upstream system stores (Alert, Dashboard, Series, …).
 type Thing struct {
-	ID   string
-	Name string
+	ID   string `json:"id" jsonschema_description:"Thing id, e.g. thing-3."`
+	Name string `json:"name" jsonschema_description:"Human-readable name."`
 }
 
 // Client is the contract tools depend on. Keep it small: tools test against

@@ -23,7 +23,7 @@
 //
 //	mcp-template serve --transport stdio
 //	mcp-template serve --transport sse --mcp-addr :8080
-//	mcp-template serve --transport streamable-http --mcp-addr :8080 --metrics-addr :9091
+//	mcp-template serve --transport streamable-http --mcp-addr :8080
 //
 // The version every command reports is rootCmd.Version, which main sets from
 // pkg/project (stamped at link time by the generated Makefile and the

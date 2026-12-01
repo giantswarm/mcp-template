@@ -6,33 +6,11 @@ metadata:
 data:
   MCP_TRANSPORT: streamable-http
   MCP_ADDR: ":8080"
-  OTEL_METRICS_EXPORTER: prometheus
-  OTEL_EXPORTER_PROMETHEUS_HOST: "0.0.0.0"
-  OTEL_EXPORTER_PROMETHEUS_PORT: {{ .Values.service.metricsPort | quote }}
   LOG_FORMAT: json
-  {{- if .Values.oauth.enabled }}
-  OAUTH_ENABLED: "true"
-  OAUTH_PROVIDER: {{ .Values.oauth.provider | quote }}
-  OAUTH_ISSUER: {{ .Values.oauth.issuerURL | quote }}
-  OAUTH_DEX_ISSUER_URL: {{ .Values.oauth.dex.issuerURL | quote }}
-  OAUTH_STORAGE_BACKEND: {{ .Values.storage.kind | quote }}
-  {{- if .Values.oauth.trustedAudiences }}
-  OAUTH_TRUSTED_AUDIENCES: {{ join "," .Values.oauth.trustedAudiences | quote }}
+  OAUTH_ENABLED: {{ .Values.oauth.enabled | quote }}
+  {{- with .Values.mcp.allowedHosts }}
+  MCP_ALLOWED_HOSTS: {{ join "," . | quote }}
   {{- end }}
-  {{- if .Values.oauth.trustedRedirectSchemes }}
-  OAUTH_TRUSTED_REDIRECT_SCHEMES: {{ join "," .Values.oauth.trustedRedirectSchemes | quote }}
-  {{- end }}
-  {{- if .Values.oauth.allowLocalhostRedirectURIs }}
-  OAUTH_ALLOW_LOCALHOST_REDIRECT_URIS: "true"
-  {{- end }}
-  {{- else }}
-  OAUTH_ENABLED: "false"
-  {{- end }}
-  {{- if eq .Values.storage.kind "valkey" }}
-  OAUTH_VALKEY_ADDR: {{ .Values.storage.valkey.address | quote }}
-  OAUTH_VALKEY_TLS: {{ .Values.storage.valkey.tls | quote }}
-  {{- end }}
-  {{- if .Values.otel.endpoint }}
-  OTEL_EXPORTER_OTLP_ENDPOINT: {{ .Values.otel.endpoint | quote }}
-  OTEL_EXPORTER_OTLP_PROTOCOL: {{ .Values.otel.protocol | quote }}
+  {{- with .Values.mcp.allowedOrigins }}
+  MCP_ALLOWED_ORIGINS: {{ join "," . | quote }}
   {{- end }}

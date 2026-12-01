@@ -5,7 +5,7 @@ metadata:
   labels: {{- include "mcp-template.labels" . | nindent 4 }}
 spec:
 {{- if not .Values.autoscaling.enabled }}
-  replicas: {{ .Values.replicas }}
+  replicas: {{ .Values.replicaCount }}
 {{- end }}
   selector:
     matchLabels: {{- include "mcp-template.selectorLabels" . | nindent 6 }}
@@ -48,39 +48,120 @@ spec:
             - name: NODE_NAME
               valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
             {{- if .Values.oauth.enabled }}
-            {{- with .Values.oauth.dex.clientIDSecretRef }}
+            {{- /* mcp-oauth's settings (oauthconfig.SettingsFromEnv). */}}
+            {{- $oauth := include "mcp-template.oauth" . | fromJson }}
+            {{- $rs := .Values.oauth.resourceServer }}
+            {{- $as := .Values.oauth.authorizationServer }}
+            - name: OAUTH_ISSUER
+              value: {{ $oauth.issuer | quote }}
+            {{- with $rs.resource }}
+            - name: OAUTH_RESOURCE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $rs.additionalResources }}
+            - name: OAUTH_ADDITIONAL_RESOURCES
+              value: {{ $resources := list }}{{ range . }}{{ $resources = append $resources (dict "resource" .) }}{{ end }}{{ toJson $resources | quote }}
+            {{- end }}
+            {{- with $rs.authorizationServers }}
+            - name: OAUTH_AUTHORIZATION_SERVERS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- with $oauth.trustedIssuers }}
+            - name: OAUTH_TRUSTED_ISSUERS
+              value: {{ toJson . | quote }}
+            {{- end }}
+            {{- if $rs.requireResourceAccessTokens }}
+            - name: OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS
+              value: "true"
+            {{- end }}
+            {{- if not $oauth.authorizationServer }}
+            - name: OAUTH_ENABLE_AUTHORIZATION_SERVER
+              value: "false"
+            {{- else }}
+            - name: OAUTH_PROVIDER
+              value: {{ $oauth.provider | quote }}
+            - name: OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS
+              value: {{ $as.clientIDMetadataDocuments.enabled | quote }}
+            {{- if not $as.dynamicClientRegistration.enabled }}
+            - name: OAUTH_ENABLE_DYNAMIC_CLIENT_REGISTRATION
+              value: "false"
+            {{- end }}
+            {{- if $as.dynamicClientRegistration.initialAccessToken.secretKeyRef.name }}
+            - name: OAUTH_INITIAL_ACCESS_TOKEN_FILE
+              value: /etc/mcp-server/oauth-registration/token
+            {{- end }}
+            {{- if eq $oauth.provider "google" }}
+            - name: OAUTH_GOOGLE_CLIENT_ID
+              value: {{ required "oauth.authorizationServer.upstream.client.id is required for the google provider" $oauth.clientID | quote }}
+            - name: OAUTH_GOOGLE_CLIENT_SECRET_FILE
+              value: /etc/mcp-server/oauth-client/client-secret
+            - name: OAUTH_GOOGLE_REDIRECT_URL
+              value: {{ printf "%s/oauth/callback" ($oauth.issuer | trimSuffix "/") | quote }}
+            {{- else }}
+            - name: OAUTH_DEX_ISSUER_URL
+              value: {{ required "oauth.authorizationServer.upstream.issuer (or global.identity.issuerUrl) is required for the dex provider" $oauth.upstreamIssuer | quote }}
             - name: OAUTH_DEX_CLIENT_ID
-              valueFrom:
-                secretKeyRef: {name: {{ .name | quote }}, key: {{ .key | quote }}}
-            {{- end }}
-            {{- with .Values.oauth.dex.clientSecretSecretRef }}
-            - name: OAUTH_DEX_CLIENT_SECRET
-              valueFrom:
-                secretKeyRef: {name: {{ .name | quote }}, key: {{ .key | quote }}}
-            {{- end }}
-            {{- with .Values.oauth.encryptionKeySecretRef }}
-            {{- if .name }}
-            - name: OAUTH_ENCRYPTION_KEY
-              valueFrom:
-                secretKeyRef: {name: {{ .name | quote }}, key: {{ .key | quote }}}
+              value: {{ required "oauth.authorizationServer.upstream.client.id (or global.identity.clientId) is required for the dex provider" $oauth.clientID | quote }}
+            - name: OAUTH_DEX_CLIENT_SECRET_FILE
+              value: /etc/mcp-server/oauth-client/client-secret
+            {{- with $oauth.upstreamCA }}
+            - name: OAUTH_DEX_CA_FILE
+              value: {{ printf "%s/%s" .dir .key | quote }}
             {{- end }}
             {{- end }}
-            {{- with .Values.oauth.sessionIDHMACKeySecretRef }}
-            {{- if .name }}
-            - name: OAUTH_SESSION_ID_HMAC_KEY
-              valueFrom:
-                secretKeyRef: {name: {{ .name | quote }}, key: {{ .key | quote }}}
+            {{- with $as.storage }}
+            - name: OAUTH_STORAGE_BACKEND
+              value: {{ .type | quote }}
+            {{- if eq .type "valkey" }}
+            - name: OAUTH_VALKEY_ADDR
+              value: {{ required "oauth.authorizationServer.storage.valkey.address is required with storage type valkey" .valkey.address | quote }}
+            - name: OAUTH_VALKEY_TLS
+              value: {{ .valkey.tls | quote }}
+            {{- if .valkey.passwordSecretRef.name }}
+            - name: OAUTH_VALKEY_PASSWORD_FILE
+              value: /etc/mcp-server/valkey/password
+            {{- end }}
+            {{- end }}
+            {{- if or (eq .type "valkey") .encryptionKey.secretKeyRef.name }}
+            {{- $_ := required "oauth.authorizationServer.storage.encryptionKey.secretKeyRef.name is required with storage type valkey: mcp-oauth stores tokens in Valkey only encrypted" .encryptionKey.secretKeyRef.name }}
+            - name: OAUTH_ENCRYPTION_KEY_FILE
+              value: /etc/mcp-server/encryption/key
             {{- end }}
             {{- end }}
             {{- end }}
-            {{- if eq .Values.storage.kind "valkey" }}
-            {{- with .Values.storage.valkey.passwordSecretRef }}
-            {{- if .name }}
-            - name: OAUTH_VALKEY_PASSWORD
-              valueFrom:
-                secretKeyRef: {name: {{ .name | quote }}, key: {{ .key | quote }}}
+            {{- end }}
+            {{- with .Values.observability.otel }}
+            {{- if .endpoint }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .endpoint | quote }}
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: {{ .protocol | default "grpc" | quote }}
+            {{- with .headers }}
+            - name: OTEL_EXPORTER_OTLP_HEADERS
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .sampler }}
+            - name: OTEL_TRACES_SAMPLER
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .samplerArg }}
+            - name: OTEL_TRACES_SAMPLER_ARG
+              value: {{ . | quote }}
+            {{- end }}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "k8s.namespace.name=$(POD_NAMESPACE),k8s.pod.name=$(POD_NAME),k8s.node.name=$(NODE_NAME){{ with .resourceAttributes }},{{ . }}{{ end }}"
             {{- end }}
             {{- end }}
+            {{- if .Values.observability.metrics.enabled }}
+            - name: OTEL_METRICS_EXPORTER
+              value: prometheus
+            - name: OTEL_EXPORTER_PROMETHEUS_HOST
+              value: "0.0.0.0"
+            - name: OTEL_EXPORTER_PROMETHEUS_PORT
+              value: {{ .Values.observability.metrics.port | quote }}
+            {{- else }}
+            - name: OTEL_METRICS_EXPORTER
+              value: none
             {{- end }}
           {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
@@ -96,9 +177,11 @@ spec:
             - name: mcp
               containerPort: 8080
               protocol: TCP
+            {{- if .Values.observability.metrics.enabled }}
             - name: metrics
-              containerPort: {{ .Values.service.metricsPort }}
+              containerPort: {{ .Values.observability.metrics.port }}
               protocol: TCP
+            {{- end }}
           livenessProbe:
             httpGet: {path: /healthz, port: mcp}
             initialDelaySeconds: 5
@@ -108,10 +191,93 @@ spec:
             initialDelaySeconds: 5
             periodSeconds: 10
           resources: {{- toYaml .Values.resources | nindent 12 }}
+          {{- $oauth := dict "mounts" list }}
+          {{- if .Values.oauth.enabled }}{{ $oauth = include "mcp-template.oauth" . | fromJson }}{{ end }}
+          {{- $storage := .Values.oauth.authorizationServer.storage }}
           volumeMounts:
-            # readOnlyRootFilesystem is on; tmp + cache need writable mounts.
+            # readOnlyRootFilesystem is on; tmp needs a writable mount.
             - name: tmp
               mountPath: /tmp
+            {{- range $oauth.mounts }}
+            - name: {{ .volume }}
+              mountPath: {{ .dir }}
+              readOnly: true
+            {{- end }}
+            {{- if $oauth.authorizationServer }}
+            - name: oauth-client
+              mountPath: /etc/mcp-server/oauth-client
+              readOnly: true
+            {{- if .Values.oauth.authorizationServer.dynamicClientRegistration.initialAccessToken.secretKeyRef.name }}
+            - name: oauth-registration
+              mountPath: /etc/mcp-server/oauth-registration
+              readOnly: true
+            {{- end }}
+            {{- if and (eq $storage.type "valkey") $storage.valkey.passwordSecretRef.name }}
+            - name: valkey-password
+              mountPath: /etc/mcp-server/valkey
+              readOnly: true
+            {{- end }}
+            {{- if $storage.encryptionKey.secretKeyRef.name }}
+            - name: encryption-key
+              mountPath: /etc/mcp-server/encryption
+              readOnly: true
+            {{- end }}
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}
+        {{- range $oauth.mounts }}
+        - name: {{ .volume }}
+          {{- if .secret }}
+          secret:
+            secretName: {{ .secret }}
+          {{- else }}
+          configMap:
+            name: {{ .configMap }}
+          {{- end }}
+            items:
+              - key: {{ .key }}
+                path: {{ .key }}
+        {{- end }}
+        {{- if $oauth.authorizationServer }}
+        {{- with $oauth.clientSecret }}
+        - name: oauth-client
+          secret:
+            secretName: {{ .name }}
+            defaultMode: 0440
+            items:
+              - key: {{ .key }}
+                path: client-secret
+        {{- end }}
+        {{- with .Values.oauth.authorizationServer.dynamicClientRegistration.initialAccessToken.secretKeyRef }}
+        {{- if .name }}
+        - name: oauth-registration
+          secret:
+            secretName: {{ .name }}
+            defaultMode: 0440
+            items:
+              - key: {{ required "oauth.authorizationServer.dynamicClientRegistration.initialAccessToken.secretKeyRef.key is required with its name" .key }}
+                path: token
+        {{- end }}
+        {{- end }}
+        {{- if and (eq $storage.type "valkey") $storage.valkey.passwordSecretRef.name }}
+        - name: valkey-password
+          secret:
+            secretName: {{ $storage.valkey.passwordSecretRef.name }}
+            defaultMode: 0440
+            items:
+              - key: {{ $storage.valkey.passwordSecretRef.key }}
+                path: password
+        {{- end }}
+        {{- with $storage.encryptionKey.secretKeyRef }}
+        {{- if .name }}
+        - name: encryption-key
+          secret:
+            secretName: {{ .name }}
+            defaultMode: 0440
+            items:
+              - key: {{ .key }}
+                path: key
+        {{- end }}
+        {{- end }}
+        {{- end }}

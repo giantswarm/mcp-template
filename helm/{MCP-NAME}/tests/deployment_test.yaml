@@ -1,15 +1,17 @@
 # Deployment template tests for the {MCP-NAME} Helm chart.
 #
 # They pin the security posture the README promises (non-root, read-only root
-# filesystem, no privilege escalation, every capability dropped, OAuth client
-# credentials from Secrets and never from the ConfigMap) and the image tag
-# contract. Extend them when the chart grows.
+# filesystem, no privilege escalation, every capability dropped, OAuth
+# credentials mounted from Secrets and never in the ConfigMap), the image tag
+# contract and the rendering of mcp-oauth's values layout.
 #
 # Run with: make helm-test   (helm unittest ./helm/{MCP-NAME})
 
 suite: Deployment
 # The deployment includes the ConfigMap for its checksum annotation, so it has
 # to be rendered alongside; every test names the template it asserts on.
+values:
+  - values/oauth.yaml
 templates:
   - templates/deployment.yaml
   - templates/configmap.yaml
@@ -52,38 +54,128 @@ tests:
           value: gsoci.azurecr.io/giantswarm/{MCP-NAME}:0.2.0
 
   - template: templates/deployment.yaml
-    it: takes the Dex client credentials from Secrets
-    set:
-      oauth.dex.clientIDSecretRef.name: mcp-dex
-      oauth.dex.clientSecretSecretRef.name: mcp-dex
+    it: derives the issuer, the Dex client and the trusted issuer from global.identity
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
-          content:
-            name: OAUTH_DEX_CLIENT_ID
-            valueFrom:
-              secretKeyRef:
-                name: mcp-dex
-                key: client-id
+          content: {name: OAUTH_ISSUER, value: https://RELEASE-NAME-{MCP-NAME}.example.test}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OAUTH_DEX_ISSUER_URL, value: https://dex.example.test}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OAUTH_DEX_CLIENT_ID, value: platform}
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: OAUTH_DEX_CLIENT_SECRET
-            valueFrom:
-              secretKeyRef:
-                name: mcp-dex
-                key: client-secret
+            name: OAUTH_TRUSTED_ISSUERS
+            value: '[{"acceptedTypHeaders":["","JWT"],"allowPrivateIPJWKSHosts":["dex.example.test"],"audiences":["platform","dex-k8s-authenticator"],"issuer":"https://dex.example.test","jwksURI":"https://dex.example.test/keys","openIDProvider":true}]'
+
+  - template: templates/deployment.yaml
+    it: mounts the client secret, the Valkey password and the encryption key as files
+    set:
+      oauth.authorizationServer.upstream.client.secretKeyRef.name: mcp-dex
+      oauth.authorizationServer.storage.valkey.passwordSecretRef.name: mcp-valkey
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OAUTH_DEX_CLIENT_SECRET_FILE, value: /etc/mcp-server/oauth-client/client-secret}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OAUTH_VALKEY_PASSWORD_FILE, value: /etc/mcp-server/valkey/password}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OAUTH_ENCRYPTION_KEY_FILE, value: /etc/mcp-server/encryption/key}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: oauth-client
+            secret:
+              secretName: mcp-dex
+              defaultMode: 0440
+              items: [{key: client-secret, path: client-secret}]
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: encryption-key
+            secret:
+              secretName: mcp-oauth
+              defaultMode: 0440
+              items: [{key: encryption-key, path: key}]
+
+  - template: templates/deployment.yaml
+    it: refuses Valkey storage without an encryption key
+    set:
+      oauth.authorizationServer.storage.encryptionKey.secretKeyRef.name: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: storage.encryptionKey.secretKeyRef.name is required with storage type valkey
+
+  - template: templates/deployment.yaml
+    it: runs as a resource server only with trusted issuers and advertised authorization servers
+    set:
+      oauth.authorizationServer.enabled: false
+      oauth.resourceServer.authorizationServers: [https://dex.example.test]
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OAUTH_ENABLE_AUTHORIZATION_SERVER, value: "false"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OAUTH_AUTHORIZATION_SERVERS, value: https://dex.example.test}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OAUTH_PROVIDER, value: dex}
+      - notContains:
+          path: spec.template.spec.volumes
+          content: {name: oauth-client}
+          any: true
+
+  - template: templates/deployment.yaml
+    it: refuses resource-server-only mode without advertised authorization servers
+    set:
+      oauth.authorizationServer.enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: needs oauth.resourceServer.authorizationServers
+
+  - template: templates/deployment.yaml
+    it: serves metrics on observability.metrics.port
+    set:
+      observability.metrics.port: 9500
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OTEL_EXPORTER_PROMETHEUS_PORT, value: "9500"}
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content: {name: metrics, containerPort: 9500, protocol: TCP}
 
   - template: templates/configmap.yaml
-    it: never carries the Dex client secret in the ConfigMap
+    it: never carries OAuth secrets in the ConfigMap
     set:
-      oauth.dex.clientSecretSecretRef.name: mcp-dex
+      oauth.authorizationServer.upstream.client.secretKeyRef.name: mcp-dex
     asserts:
       - equal:
           path: data.OAUTH_ENABLED
           value: "true"
       - notExists:
           path: data.OAUTH_DEX_CLIENT_SECRET
+      - notExists:
+          path: data.OAUTH_ENCRYPTION_KEY
+
+  - template: templates/configmap.yaml
+    it: passes the allowed hosts and origins comma-joined
+    set:
+      mcp.allowedHosts: [mcp.example.test, svc.example.test:8080]
+      mcp.allowedOrigins: [https://portal.example.test]
+    asserts:
+      - equal:
+          path: data.MCP_ALLOWED_HOSTS
+          value: mcp.example.test,svc.example.test:8080
+      - equal:
+          path: data.MCP_ALLOWED_ORIGINS
+          value: https://portal.example.test
 
   - template: templates/configmap.yaml
     it: switches OAuth off only when asked

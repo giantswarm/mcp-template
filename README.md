@@ -131,9 +131,11 @@ Every knob is an env var; flags override. The OAuth knobs come straight from
 | `MCP_TRANSPORT`                | streamable-http | stdio \| sse \| streamable-http                            |
 | `MCP_ADDR`                     | :8080           | MCP HTTP listener, /healthz, /readyz                       |
 | `OTEL_METRICS_EXPORTER`        | —               | `prometheus` serves /metrics (the chart sets it)           |
-| `OTEL_EXPORTER_PROMETHEUS_PORT`| 9464            | /metrics listener; the chart sets `service.metricsPort`    |
+| `OTEL_EXPORTER_PROMETHEUS_PORT`| 9464            | /metrics listener; the chart sets `observability.metrics.port` |
+| `MCP_ALLOWED_HOSTS`            | —               | Host values a same-pod proxy forwards (`mcp.allowedHosts`) |
+| `MCP_ALLOWED_ORIGINS`          | —               | Trusted browser origins (`mcp.allowedOrigins`)             |
 | `OAUTH_ENABLED`                | false           | Set true in production                                     |
-| `OAUTH_PROVIDER`               | —               | dex \| google \| github                                    |
+| `OAUTH_PROVIDER`               | —               | dex \| google                                              |
 | `OAUTH_ISSUER`                 | —               | This server's own /oauth/* base (loopback exempts http://) |
 | `OAUTH_DEX_ISSUER_URL`         | —               | Upstream Dex issuer (when provider=dex)                    |
 | `OAUTH_DEX_CLIENT_ID`          | —               | Dex client ID                                              |
@@ -141,7 +143,15 @@ Every knob is an env var; flags override. The OAuth knobs come straight from
 | `OAUTH_STORAGE_BACKEND`        | memory          | memory \| valkey                                           |
 | `OAUTH_VALKEY_ADDR`            | —               | required when backend=valkey                               |
 | `OAUTH_VALKEY_PASSWORD[_FILE]` | —               | optional Valkey auth                                       |
-| `OAUTH_ENCRYPTION_KEY[_FILE]`  | —               | optional 32-byte AES-GCM key (base64 or hex)               |
+| `OAUTH_ENCRYPTION_KEY[_FILE]`  | —               | 32-byte AES-GCM key (base64 or hex); required with valkey  |
+
+The chart takes mcp-oauth's values layout, as model-manager does:
+`oauth.resourceServer` (the protected resource and the trusted issuers) and
+`oauth.authorizationServer` (this server's issuer, the `upstream` provider
+people sign in with, client registration and token storage). Empty values
+fall back to the platform's `global.identity` and `global.domain`. Metrics
+and tracing are under `observability`, the Gateway API route under
+`httpRoute`.
 
 ## Releasing
 

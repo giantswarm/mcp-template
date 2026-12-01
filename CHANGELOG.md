@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `UPGRADE.md` for the operator steps each release asks for; a pull request that needs one adds a `## Next` section.
 - `MCP_ALLOWED_HOSTS` and `MCP_ALLOWED_ORIGINS` (chart values `mcp.allowedHosts` and `mcp.allowedOrigins`) accept the Host a proxy in the same pod forwards and the browser origins of a web application on another origin; the hosts also reach mcp-go's own DNS rebinding check.
 - `httpRoute` renders a Gateway API HTTPRoute to the MCP port.
 - The MCP endpoints refuse cross-origin browser requests (`httpx.ProtectOrigin`), the specification's DNS rebinding protection.

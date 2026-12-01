@@ -31,7 +31,7 @@ domain client  internal/<domain>/client.go
 `/healthz` and `/readyz` share the MCP listener, outside OAuth and the
 origin check. Metrics are OpenTelemetry (mcp-toolkit `telemetry/metrics`):
 with `OTEL_METRICS_EXPORTER=prometheus` the exporter serves `/metrics` on
-its own listener (`OTEL_EXPORTER_PROMETHEUS_PORT`, 9091 in the chart),
+its own listener (`OTEL_EXPORTER_PROMETHEUS_PORT`, `observability.metrics.port` in the chart, 9464),
 including the tool durations `toolpolicy` records.
 
 ## Why this shape

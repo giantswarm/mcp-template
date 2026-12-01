@@ -1,0 +1,16 @@
+global:
+  domain: example.test
+  identity:
+    issuerUrl: https://dex.example.test
+    clientId: platform
+    existingSecret: platform-login
+    kubernetes:
+      audiences: [dex-k8s-authenticator]
+oauth:
+  authorizationServer:
+    storage:
+      valkey:
+        address: valkey:6379
+      encryptionKey:
+        secretKeyRef:
+          name: mcp-oauth

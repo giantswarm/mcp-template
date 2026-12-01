@@ -12,6 +12,8 @@
 #
 # Run with: make helm-test   (helm unittest ./helm/{MCP-NAME})
 suite: chart label
+values:
+  - values/oauth.yaml
 templates:
   - templates/configmap.yaml
   - templates/deployment.yaml

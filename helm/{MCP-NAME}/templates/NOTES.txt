@@ -2,15 +2,22 @@
 
 MCP endpoint:
   http://{{ include "mcp-template.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}/mcp
+{{- if .Values.observability.metrics.enabled }}
 
 Metrics:
-  http://{{ include "mcp-template.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.metricsPort }}/metrics
-
+  http://{{ include "mcp-template.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.observability.metrics.port }}/metrics
+{{- end }}
 {{- if .Values.oauth.enabled }}
-OAuth flow:
-  Issuer:   {{ .Values.oauth.issuerURL }}
-  Audience: {{ .Values.oauth.audience }}
-  Dex:      {{ .Values.oauth.dex.issuerURL }}
+{{- $oauth := include "mcp-template.oauth" . | fromJson }}
+
+OAuth:
+  Issuer:          {{ $oauth.issuer }}
+  {{- if $oauth.authorizationServer }}
+  Sign-in through: {{ $oauth.provider }} {{ $oauth.upstreamIssuer }}
+  {{- else }}
+  Resource server only; authorization servers: {{ join ", " .Values.oauth.resourceServer.authorizationServers }}
+  {{- end }}
 {{- else }}
+
 WARNING: OAuth is DISABLED. /mcp accepts unauthenticated requests.
 {{- end }}

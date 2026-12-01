@@ -1,11 +1,13 @@
-{{- if .Values.serviceMonitor.enabled -}}
+{{- if and .Values.observability.metrics.enabled .Values.serviceMonitor.enabled -}}
+{{- $tenant := required "serviceMonitor.labels[observability.giantswarm.io/tenant] must be set" (index .Values.serviceMonitor.labels "observability.giantswarm.io/tenant") }}
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
   name: {{ include "mcp-template.fullname" . }}
   labels:
     {{- include "mcp-template.labels" . | nindent 4 }}
-    {{- with .Values.serviceMonitor.labels }}
+    observability.giantswarm.io/tenant: {{ $tenant | quote }}
+    {{- with omit .Values.serviceMonitor.labels "observability.giantswarm.io/tenant" }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
 spec:
@@ -13,7 +15,8 @@ spec:
     matchLabels: {{- include "mcp-template.selectorLabels" . | nindent 6 }}
   endpoints:
     - port: metrics
-      interval: {{ .Values.serviceMonitor.interval }}
-      scrapeTimeout: {{ .Values.serviceMonitor.scrapeTimeout }}
       path: /metrics
+      {{- with .Values.serviceMonitor.interval }}
+      interval: {{ . }}
+      {{- end }}
 {{- end }}

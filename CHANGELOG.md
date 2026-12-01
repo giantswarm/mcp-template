@@ -11,9 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The OAuth resource server is built by mcp-oauth's `oauthconfig.SettingsFromEnv` and `oauthconfig.Setup`, so `OAUTH_TRUSTED_ISSUERS`, `OAUTH_RESOURCE`, `OAUTH_AUTHORIZATION_SERVERS` and the other `OAUTH_*` variables apply as mcp-oauth documents them.
 - The streamable-HTTP endpoint is stateless: `initialize` hands out no `Mcp-Session-Id`, so any replica answers any request.
-- Metrics come from mcp-toolkit's `telemetry/metrics`: with `OTEL_METRICS_EXPORTER=prometheus` (set by the chart) the exporter serves `/metrics` on `OTEL_EXPORTER_PROMETHEUS_PORT` (`service.metricsPort`, 9091), now including `mcp_server_operation_duration_seconds` per tool. `/healthz` and `/readyz` moved to the MCP port, and `--metrics-addr` / `METRICS_ADDR` are removed.
+- Metrics come from mcp-toolkit's `telemetry/metrics`: with `OTEL_METRICS_EXPORTER=prometheus` (set by the chart) the exporter serves `/metrics` on `OTEL_EXPORTER_PROMETHEUS_PORT` (`observability.metrics.port`, 9464), now including `mcp_server_operation_duration_seconds` per tool. `/healthz` and `/readyz` moved to the MCP port, and `--metrics-addr` / `METRICS_ADDR` are removed.
 - The example tools declare an output schema and return `structuredContent`; `things_list` answers `{"things": [...]}`, and `Thing` serializes as `id` and `name`. The server validates tool output against the schemas.
-- Bump `github.com/giantswarm/mcp-toolkit` to `v0.16.0` and add `github.com/giantswarm/mcp-toolkit/telemetry` `v0.1.0`. Tool calls go through `toolpolicy/mcpgo` with a 30 s deadline and a 128 KiB result limit, and now write an audit record per call to the server log. Logging and tracing come from the `telemetry` module.
+- The chart takes model-manager's values layout. OAuth follows mcp-oauth's layout, with empty values falling back to the platform's `global.identity` and `global.domain`: `oauth.provider` is `oauth.authorizationServer.upstream.type`, `oauth.issuerURL` is `oauth.authorizationServer.issuer`, `oauth.dex.issuerURL` is `oauth.authorizationServer.upstream.issuer`, the client ID is the value `oauth.authorizationServer.upstream.client.id` and the client secret `oauth.authorizationServer.upstream.client.secretKeyRef` (mounted as a file), `oauth.trustedAudiences` is an entry of `oauth.resourceServer.trustedIssuers`, `storage` is `oauth.authorizationServer.storage` (`kind` is `type`) and `oauth.encryptionKeySecretRef` is `oauth.authorizationServer.storage.encryptionKey.secretKeyRef`, required with Valkey. `replicas` is `replicaCount`, `otel` is `observability.otel`, `service.metricsPort` is `observability.metrics.{enabled,port}` and `serviceMonitor.labels` carries the `observability.giantswarm.io/tenant` label.
+- Bump `github.com/giantswarm/mcp-toolkit` to `v0.17.0-rc.1` and add `github.com/giantswarm/mcp-toolkit/telemetry` `v0.1.0`. Tool calls go through `toolpolicy/mcpgo` with a 30 s deadline and a 128 KiB result limit, and now write an audit record per call to the server log. Logging and tracing come from the `telemetry` module.
 - Bump `github.com/giantswarm/mcp-oauth` to `v1.16.0`.
 - CIMD client registration is enabled by default. `OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS=false` disables it; malformed values fail startup. DCR registration remains available under its existing access controls.
 
@@ -22,8 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `serve` logs an error returned by the MCP or observability server at shutdown instead of dropping it, so errcheck passes on golangci-lint v2.14 and v2.15.
 - The MCP endpoint refuses a request body larger than 1 MiB before mcp-go reads it whole (CVE-2026-108859, no fixed mcp-go release yet; the scan ignores it until 2026-11-12). ([#187](https://github.com/giantswarm/mcp-template/issues/187))
 
+### Removed
+
+- Chart values `ingress` (use `httpRoute`), `oauth.audience`, `oauth.scopes`, `oauth.allowInsecureHTTP`, `oauth.allowLocalhostRedirectURIs`, `oauth.trustedRedirectSchemes`, `oauth.sessionIDHMACKeySecretRef` and `serviceMonitor.scrapeTimeout`. The `OAUTH_*` variables of the removed OAuth values can still be set with `extraEnv` or `extraEnvFromSecretRefs`.
+
 ### Added
 
+- `MCP_ALLOWED_HOSTS` and `MCP_ALLOWED_ORIGINS` (chart values `mcp.allowedHosts` and `mcp.allowedOrigins`) accept the Host a proxy in the same pod forwards and the browser origins of a web application on another origin; the hosts also reach mcp-go's own DNS rebinding check.
+- `httpRoute` renders a Gateway API HTTPRoute to the MCP port.
 - The MCP endpoints refuse cross-origin browser requests (`httpx.ProtectOrigin`), the specification's DNS rebinding protection.
 - The `MCP conformance` workflow runs mcp-toolkit's `conformance/run.sh` against the server, at the toolkit version in `go.mod`, with the expected failures in `.github/conformance/baseline.yml`.
 - `TestToolConventions` holds the tools to the MCP tool name rules and the mcp-toolkit tool conventions.

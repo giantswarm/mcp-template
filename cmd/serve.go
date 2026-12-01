@@ -14,6 +14,7 @@ import (
 	"github.com/giantswarm/mcp-toolkit/health"
 	"github.com/giantswarm/mcp-toolkit/httpx"
 	"github.com/giantswarm/mcp-toolkit/telemetry/logging"
+	"github.com/giantswarm/mcp-toolkit/telemetry/metrics"
 	"github.com/giantswarm/mcp-toolkit/telemetry/tracing"
 	"github.com/giantswarm/mcp-toolkit/toolpolicy"
 	policymcpgo "github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo"
@@ -26,10 +27,9 @@ import (
 )
 
 var (
-	flagTransport   string
-	flagMCPAddr     string
-	flagMetricsAddr string
-	flagDebug       bool
+	flagTransport string
+	flagMCPAddr   string
+	flagDebug     bool
 )
 
 var serveCmd = &cobra.Command{
@@ -42,9 +42,7 @@ func init() {
 	serveCmd.Flags().StringVar(&flagTransport, "transport", server.EnvOr("MCP_TRANSPORT", server.TransportStreamableHTTP),
 		server.TransportStdio+" | "+server.TransportSSE+" | "+server.TransportStreamableHTTP)
 	serveCmd.Flags().StringVar(&flagMCPAddr, "mcp-addr", server.EnvOr("MCP_ADDR", ":8080"),
-		"listen address for MCP HTTP transport")
-	serveCmd.Flags().StringVar(&flagMetricsAddr, "metrics-addr", server.EnvOr("METRICS_ADDR", ":9091"),
-		"listen address for /metrics, /healthz, /readyz")
+		"listen address for the MCP HTTP transport, /healthz and /readyz")
 	serveCmd.Flags().BoolVar(&flagDebug, "debug", false, "enable debug logging (overrides DEBUG env)")
 }
 
@@ -88,6 +86,19 @@ func runServe(_ *cobra.Command, _ []string) error {
 		}()
 	}
 
+	// OTEL_METRICS_EXPORTER=prometheus serves /metrics on
+	// OTEL_EXPORTER_PROMETHEUS_PORT, including toolpolicy's tool durations;
+	// unset, nothing is exported.
+	shutdownMetrics, err := metrics.Init(shutdownCtx, metrics.WithServiceName(serviceName), metrics.WithServiceVersion(rootCmd.Version))
+	if err != nil {
+		return fmt.Errorf("metrics: %w", err)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = shutdownMetrics(ctx)
+	}()
+
 	// The tools declare openWorldHint false; set it true when this client
 	// reaches beyond the server and its cluster.
 	exClient := example.NewFakeClient()
@@ -96,6 +107,7 @@ func runServe(_ *cobra.Command, _ []string) error {
 		serviceName, rootCmd.Version,
 		mcpsrv.WithToolCapabilities(false),
 		mcpsrv.WithRecovery(),
+		mcpsrv.WithOutputSchemaValidation(),
 		policymcpgo.New(toolpolicy.Options{
 			Timeout:        30 * time.Second,
 			MaxResultBytes: 128 << 10,
@@ -122,34 +134,24 @@ func runServe(_ *cobra.Command, _ []string) error {
 		logger.Warn("OAuth is DISABLED — set OAUTH_ENABLED=true plus OAUTH_ISSUER, OAUTH_PROVIDER, and the provider-specific OAUTH_* vars for production")
 	}
 
-	mcpMux := server.BuildMCPMux(flagTransport, mcp, auth)
-
+	// The probes sit beside the MCP endpoint, outside OAuth and the
+	// origin check.
 	hc := health.New()
-	obsMux := http.NewServeMux()
-	hc.Mount(obsMux)
-	obsMux.Handle("/metrics", server.MetricsHandler())
+	mux := http.NewServeMux()
+	hc.Mount(mux)
+	mux.Handle("/", server.BuildMCPMux(flagTransport, mcp, auth))
 
 	mcpServer := &http.Server{
 		Addr:              flagMCPAddr,
-		Handler:           mcpMux,
+		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       60 * time.Second,
-	}
-	obsServer := &http.Server{
-		Addr:              flagMetricsAddr,
-		Handler:           obsMux,
-		ReadHeaderTimeout: 5 * time.Second,
-		WriteTimeout:      10 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 
 	mcpCtx, mcpCancel := context.WithCancel(context.Background())
 	defer mcpCancel()
-	obsCtx, obsCancel := context.WithCancel(context.Background())
-	defer obsCancel()
 
 	mcpDone := runHTTP(mcpCtx, mcpServer, 10*time.Second, "MCP", logger, cancel)
-	obsDone := runHTTP(obsCtx, obsServer, 5*time.Second, "observability", logger, cancel)
 
 	hc.SetReady(true)
 
@@ -160,10 +162,6 @@ func runServe(_ *cobra.Command, _ []string) error {
 	mcpCancel()
 	if err := <-mcpDone; err != nil {
 		logger.Error("MCP shutdown failed", "error", err)
-	}
-	obsCancel()
-	if err := <-obsDone; err != nil {
-		logger.Error("observability shutdown failed", "error", err)
 	}
 	return nil
 }

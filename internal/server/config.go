@@ -1,7 +1,7 @@
 // Package server contains the template-specific wiring an MCP server needs:
-// config loading, OAuth integration, transport selection, and Prometheus
-// metrics. Cross-cutting plumbing (logger factory, OTEL init, /healthz +
-// /readyz, graceful HTTP shutdown, tool-handler middleware) lives in
+// config loading, OAuth integration and transport selection. Cross-cutting
+// plumbing (logger factory, OTel traces and metrics, /healthz + /readyz,
+// graceful HTTP shutdown, tool-handler middleware) lives in
 // github.com/giantswarm/mcp-toolkit and is wired in cmd/serve.go.
 package server
 

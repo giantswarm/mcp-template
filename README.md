@@ -67,7 +67,7 @@ configured — see `docs/ARCHITECTURE.md`.
 
 ```text
 {MCP-NAME}               # same as `{MCP-NAME} serve`
-{MCP-NAME} serve         # --transport stdio|sse|streamable-http, --mcp-addr, --metrics-addr, --debug
+{MCP-NAME} serve         # --transport stdio|sse|streamable-http, --mcp-addr, --debug
 {MCP-NAME} version       # version, commit and build time
 {MCP-NAME} self-update   # verified update to the latest release
 ```
@@ -91,7 +91,7 @@ update itself.
 | ------------------- | ---------------------------------------------------------------------- |
 | `main.go` + `cmd/`  | cobra entry — `serve.go` wires everything top-to-bottom; `version`, `self-update` |
 | `pkg/project/`      | build identifiers (version, commit, build time) stamped at link time   |
-| `internal/server/`  | template-specific wiring: config, OAuth, transport mux, /metrics       |
+| `internal/server/`  | template-specific wiring: config, OAuth, transport mux                |
 | `internal/tools/`   | example tools (`things_list`, `things_get`, `things_create`)           |
 | `internal/example/` | placeholder domain client + fake — replace with your upstream          |
 | `helm/{MCP-NAME}/`  | Helm chart (ServiceMonitor, NetworkPolicy, hardened SC); `tests/` are helm-unittest suites |
@@ -129,8 +129,9 @@ Every knob is an env var; flags override. The OAuth knobs come straight from
 | Variable                       | Default         | Purpose                                                    |
 | ------------------------------ | --------------- | ---------------------------------------------------------- |
 | `MCP_TRANSPORT`                | streamable-http | stdio \| sse \| streamable-http                            |
-| `MCP_ADDR`                     | :8080           | MCP HTTP listener                                          |
-| `METRICS_ADDR`                 | :9091           | /metrics, /healthz, /readyz                                |
+| `MCP_ADDR`                     | :8080           | MCP HTTP listener, /healthz, /readyz                       |
+| `OTEL_METRICS_EXPORTER`        | —               | `prometheus` serves /metrics (the chart sets it)           |
+| `OTEL_EXPORTER_PROMETHEUS_PORT`| 9464            | /metrics listener; the chart sets `service.metricsPort`    |
 | `OAUTH_ENABLED`                | false           | Set true in production                                     |
 | `OAUTH_PROVIDER`               | —               | dex \| google \| github                                    |
 | `OAUTH_ISSUER`                 | —               | This server's own /oauth/* base (loopback exempts http://) |

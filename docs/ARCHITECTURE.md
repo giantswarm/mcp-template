@@ -28,21 +28,23 @@ tool handler  internal/tools/*.go
 domain client  internal/<domain>/client.go
 ```
 
-A second HTTP server (port 9091 by default) serves `/healthz`, `/readyz`,
-and `/metrics`. Health probes share a 2s deadline. Prometheus metrics live
-on a package-local registry so tests can construct the server twice
-without duplicate-registration panics.
+`/healthz` and `/readyz` share the MCP listener, outside OAuth and the
+origin check. Metrics are OpenTelemetry (mcp-toolkit `telemetry/metrics`):
+with `OTEL_METRICS_EXPORTER=prometheus` the exporter serves `/metrics` on
+its own listener (`OTEL_EXPORTER_PROMETHEUS_PORT`, 9091 in the chart),
+including the tool durations `toolpolicy` records.
 
 ## Why this shape
 
-- **Two HTTP servers, not one.** MCP streaming-HTTP responses are
-  intentionally long-lived; setting a `WriteTimeout` to satisfy the
-  obs path would kill MCP streams. They get separate `http.Server`s.
-- **No shared mcpkit dependency.** Wiring lives in `internal/server/`
-  inside the repo. An engineer can read `serve.go` end-to-end and trace
-  every helper without leaving the codebase.
-- **No tool middleware shipped.** A future server might want
-  `Instrument` / `Timeout` / `ResponseCap` / `RequireCaller` from
-  `mcp-observability-platform`'s `internal/server/middleware/`. They are
-  good patterns but only two of three GS MCP servers use them — copy
-  what you need rather than absorb the framework.
+- **Metrics on their own listener.** The MCP listener carries long-lived
+  streaming responses, so it sets no `WriteTimeout`; the Prometheus
+  exporter's listener is separate, and a route or the OAuth guard never
+  covers it.
+- **The shared library, not copies.** OAuth comes from mcp-oauth's
+  `oauthconfig` (`SettingsFromEnv`, `Setup`); health, `httpx`, logging,
+  tracing, metrics and the tool policy (timeout, result cap, tool
+  durations) come from mcp-toolkit. `internal/server/` keeps only what is
+  specific to this server, so a fix in the library reaches it with a
+  version bump.
+- **Stateless.** The streamable-HTTP endpoint keeps no transport session,
+  so any replica answers any request and no session store is needed.

@@ -2,13 +2,13 @@ package tools
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 
 	tooldescmcpgo "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpsrv "github.com/mark3labs/mcp-go/server"
 
+	"github.com/giantswarm/mcp-template/internal/example"
 	"github.com/giantswarm/mcp-template/internal/server"
 )
 
@@ -25,6 +25,7 @@ func registerCreateThing(s *mcpsrv.MCPServer, deps Deps) {
 		mcp.WithIdempotentHintAnnotation(false),
 		mcp.WithOpenWorldHintAnnotation(false),
 		mcp.WithString("name", mcp.Required(), mcp.Description("Human-readable name for the new thing.")),
+		mcp.WithOutputSchema[example.Thing](),
 	)
 	s.AddTool(tool, createThingHandler(deps))
 }
@@ -50,11 +51,7 @@ func createThingHandler(deps Deps) mcpsrv.ToolHandlerFunc {
 		if err != nil {
 			return mcp.NewToolResultError("create thing: " + err.Error()), nil
 		}
-		body, err := json.Marshal(t)
-		if err != nil {
-			return mcp.NewToolResultError("marshal thing: " + err.Error()), nil
-		}
 		deps.Log.Info("thing created", "id", t.ID, "caller", caller.Subject)
-		return mcp.NewToolResultText(string(body)), nil
+		return structuredResult(t), nil
 	}
 }

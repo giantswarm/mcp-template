@@ -6,7 +6,9 @@ metadata:
 data:
   MCP_TRANSPORT: streamable-http
   MCP_ADDR: ":8080"
-  METRICS_ADDR: ":9091"
+  OTEL_METRICS_EXPORTER: prometheus
+  OTEL_EXPORTER_PROMETHEUS_HOST: "0.0.0.0"
+  OTEL_EXPORTER_PROMETHEUS_PORT: {{ .Values.service.metricsPort | quote }}
   LOG_FORMAT: json
   {{- if .Values.oauth.enabled }}
   OAUTH_ENABLED: "true"

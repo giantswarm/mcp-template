@@ -11,7 +11,7 @@ require (
 	github.com/mark3labs/mcp-go v1.7.1-0.20261203111255-655425f9a438
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
-	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.72.0
+	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
 )
 
 require (

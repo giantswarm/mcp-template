@@ -23,10 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `serve` logs an error returned by the MCP or observability server at shutdown instead of dropping it, so errcheck passes on golangci-lint v2.14 and v2.15.
-- The MCP endpoint refuses a request body larger than 1 MiB before mcp-go reads it whole (CVE-2026-108859, no fixed mcp-go release yet; the scan ignores it until 2026-11-12). ([#187](https://github.com/giantswarm/mcp-template/issues/187))
+- Every route on the MCP port refuses a request body larger than 1 MiB before it is read. CVE-2026-108859 affects mcp-go up to `v1.2.1`, and mcp-go bounds a POST body itself (4 MiB by default) since `v1.5.0`, so the scan no longer ignores the CVE. ([#187](https://github.com/giantswarm/mcp-template/issues/187))
 
 ### Removed
 
+- The expired `.nancy-ignore` entries (mcp-go, pgx, goleveldb, tink-go): none of the ignored versions is in the build any more.
 - Chart values `ingress` (use `httpRoute`), `oauth.audience`, `oauth.scopes`, `oauth.allowInsecureHTTP`, `oauth.allowLocalhostRedirectURIs`, `oauth.trustedRedirectSchemes`, `oauth.sessionIDHMACKeySecretRef` and `serviceMonitor.scrapeTimeout`. The `OAUTH_*` variables of the removed OAuth values can still be set with `extraEnv` or `extraEnvFromSecretRefs`.
 
 ### Added

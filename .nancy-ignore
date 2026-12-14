@@ -1,0 +1,1 @@
+CVE-2026-148944 until=2027-01-10 # Self-update verifies Sigstore bundles and does not import the Rekor JAR entry handler. Fixed release tracked at https://github.com/sigstore/rekor/pull/3118

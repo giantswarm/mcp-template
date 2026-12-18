@@ -5,10 +5,10 @@ go 1.27.3
 require (
 	github.com/giantswarm/go-selfupdate v1.7.7
 	github.com/giantswarm/mcp-oauth v1.40.2
-	github.com/giantswarm/mcp-toolkit v0.22.0
+	github.com/giantswarm/mcp-toolkit v0.23.2
 	github.com/giantswarm/mcp-toolkit/telemetry v0.3.0
 	github.com/giantswarm/selfupdate-cosign v0.3.31
-	github.com/mark3labs/mcp-go v1.9.0
+	github.com/mark3labs/mcp-go v1.10.0
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0

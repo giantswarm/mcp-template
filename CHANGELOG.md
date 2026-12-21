@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bump `github.com/giantswarm/mcp-oauth` to `v1.16.0`.
 - CIMD client registration is enabled by default. `OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS=false` disables it; malformed values fail startup. DCR registration remains available under its existing access controls.
 - Update github.com/giantswarm/mcp-toolkit to v0.22.0 (giantswarm/mcp-template#349)
+- Update github.com/giantswarm/mcp-oauth to v1.44.0 (giantswarm/mcp-template#359)
 
 ### Fixed
 

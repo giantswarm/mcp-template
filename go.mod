@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	github.com/giantswarm/go-selfupdate v1.7.7
-	github.com/giantswarm/mcp-oauth v1.42.0
+	github.com/giantswarm/mcp-oauth v1.44.0
 	github.com/giantswarm/mcp-toolkit v0.23.6
 	github.com/giantswarm/mcp-toolkit/telemetry v0.3.0
 	github.com/giantswarm/selfupdate-cosign v0.3.31

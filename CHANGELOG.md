@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A request whose `_meta` declares a protocol version the server does not know (`io.modelcontextprotocol/protocolVersion`) is answered with `UnsupportedProtocolVersionError` (`-32022`) and HTTP 400, as SEP-2575 requires, instead of a plain-text 400: `github.com/mark3labs/mcp-go` is bumped to `v1.8.0`, and the conformance baseline no longer expects `sep-2575-server-unsupported-version-error` to fail.
 - `serve` logs an error returned by the MCP or observability server at shutdown instead of dropping it, so errcheck passes on golangci-lint v2.14 and v2.15.
 - Every route on the MCP port refuses a request body larger than 1 MiB before it is read. CVE-2026-108859 affects mcp-go up to `v1.2.1`, and mcp-go bounds a POST body itself (4 MiB by default) since `v1.5.0`, so the scan no longer ignores the CVE. ([#187](https://github.com/giantswarm/mcp-template/issues/187))
+- With tracing on, the span of a request no longer holds the values of credentials sent in the query string, such as the `code` and `state` of the sign-in callback: the routes are wrapped by mcp-toolkit's `tracing.HTTPHandler` (`github.com/giantswarm/mcp-toolkit/telemetry` `v0.3.1`), which writes `REDACTED` in their place.
 
 ### Removed
 
